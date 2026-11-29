@@ -121,6 +121,24 @@ for (const endpoint of ENDPOINTS) for (const stream of [false, true]) {
     assert.deepEqual(calls.map((row) => row.provider), ["aurora", "delta", "aurora"]);
   });
 
+  test(`G6 ${mode}: zdrsafety is met by aurora's zdr and echo's zdrsafety, zdr only by aurora, and neither by cobalt`, async () => {
+    const echo: Route = { ...routes[2]!, provider: "echo", url: "http://echo.example/v1", facts: "zdrsafety" };
+    const { gateway, calls } = setup(undefined, { models: { [model]: [...routes, echo] } });
+    const outcomes = [];
+    for (const header of ["zdrsafety+only=aurora", "zdrsafety+only=echo", "zdrsafety+only=cobalt", "zdr+only=echo", "zdr+zdrsafety+only=aurora"]) {
+      const response = await gateway(call(model, "open", header));
+      outcomes.push([header, response.status, response.headers.get("route-applied") ?? response.headers.get("route-refused")]);
+    }
+    assert.deepEqual({ outcomes, providers: calls.map((row) => row.provider) }, {
+      outcomes: [
+        ["zdrsafety+only=aurora", 200, "provider=aurora"], ["zdrsafety+only=echo", 200, "provider=echo"],
+        ["zdrsafety+only=cobalt", 400, "reason=unsatisfiable"], ["zdr+only=echo", 400, "reason=unsatisfiable"],
+        ["zdr+zdrsafety+only=aurora", 200, "provider=aurora"],
+      ],
+      providers: ["aurora", "echo", "aurora"],
+    });
+  });
+
   for (const [key, requirement, provider] of [
     ["precise", "bits=1", "aurora"], ["region", "region=us,de", "basalt"],
     ["attest", "attest=prompt", "delta"], ["pinned", "only=basalt", "basalt"],

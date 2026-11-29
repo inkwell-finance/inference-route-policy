@@ -1045,8 +1045,8 @@ for (const { condition, config, skipped } of [
 
 reportTest("G8: a 404 on responses skips suffix checking while chat/completions passes", {
   "G8 [chat/completions]": ["PASS","suffixed probes resolved the published base and returned outcomes consistent with the suffix; observed 1 × HTTP 400 reason=unsupported, 1 × HTTP 400 reason=unsatisfiable, 1 × HTTP 200 provider=aurora"],
-  "G15 [chat/completions]": ["PASS","policy relays with a checked catalog named published providers; observed 56 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt"],
-  "G19 [chat/completions]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 56 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
+  "G15 [chat/completions]": ["PASS","policy relays with a checked catalog named published providers; observed 60 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt"],
+  "G19 [chat/completions]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 60 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
   "G8 [responses]": skip("probe and no-policy control both returned headerless HTTP 404; cannot distinguish an own error from a relay"),
   "G15 [responses]": skip("probe and no-policy control both returned headerless HTTP 404; cannot distinguish an own error from a relay"),
   "G19 [responses]": skip("an observed policy refusal or relay"),
@@ -1076,7 +1076,7 @@ reportTest("G15: a transient headerless 429 on the streaming probe is inconclusi
 });
 
 reportTest("G15: a non-SSE 200 whose body aborts still exposes provider=aurora", {
-  "G15 [chat/completions]": ["PASS","policy relays with a checked catalog named published providers; observed 56 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt"],
+  "G15 [chat/completions]": ["PASS","policy relays with a checked catalog named published providers; observed 60 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt"],
 }, async (t, expected) => {
   let interrupted = 0;
   const handler = fixture(({ body, next }) => {
@@ -1133,9 +1133,9 @@ reportTest("G19: a headerless bits=64 rejection fails when its no-policy control
 });
 
 reportTest(`G19: the demo has a PASS result-header check on ${INFERENCE_ENDPOINTS.join(", ")}`, {
-  "G19 [chat/completions]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 55 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 9 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
-  "G19 [responses]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 55 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 9 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
-  "G19 [messages]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 55 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 9 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
+  "G19 [chat/completions]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 59 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 9 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
+  "G19 [responses]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 59 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 9 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
+  "G19 [messages]": ["PASS","observed refusals and policy relays used exclusive single result headers; observed 7 × HTTP 400 reason=unsupported, 6 × HTTP 400 reason=unsupported+key=bits, 1 × HTTP 400 reason=unsupported+key=region, 3 × HTTP 400 reason=unsupported+key=only, 1 × HTTP 400 reason=unsupported+key=zdr, 39 × HTTP 400 reason=unsatisfiable, 59 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 9 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=probe0, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 400 reason=unsupported+key=sort"],
 }, async (t, expected) => {
   const { server, base } = await startDemo(0);
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -1394,7 +1394,7 @@ reportTest("G2: unsupported+key=zdr fails when the streaming probe uses advertis
 });
 
 reportTest("G22: HTTP 201 fails detection status but leaves its key_policy=zdr valid", {
-  "G20": failure(get("/route-policy"), received(201, JSON.stringify({"route_policy":"1","keys":["zdr","notrain","bits","region","attest","only","ignore","sort","order"],"attest":["weights","prompt"],"sort":["price","latency","throughput"],"key_policy":"zdr"})), "a complete valid detection reply: status is 201, not 200"),
+  "G20": failure(get("/route-policy"), received(201, JSON.stringify({"route_policy":"1","keys":["zdr","zdrsafety","notrain","bits","region","attest","only","ignore","sort","order"],"attest":["weights","prompt"],"sort":["price","latency","throughput"],"key_policy":"zdr"})), "a complete valid detection reply: status is 201, not 200"),
   "G22": ["PASS","the anonymous reply omitted key_policy; every observed credentialed key_policy was valid under its own lists; observed 2 × HTTP 200, 1 × HTTP 201"],
   "G10 [chat/completions]": "SKIP", "G13 [chat/completions]": "SKIP", "G21 [chat/completions]": "SKIP",
 }, async (t, expected) => {
@@ -1442,7 +1442,7 @@ test("G20: a fragment or URL credentials rejects the base before the detection r
 });
 
 reportTest("G15: a delayed zdr relay passes when responses is the selected endpoint", {
-  "G15 [responses]": ["PASS","policy relays with a checked catalog named published providers; observed 56 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt"],
+  "G15 [responses]": ["PASS","policy relays with a checked catalog named published providers; observed 60 × HTTP 200 provider=aurora, 5 × HTTP 200 provider=basalt; https://basalt.example/attestation, 8 × HTTP 200 provider=basalt, 4 × HTTP 200 provider=cobalt"],
 }, async (t, expected) => {
   const inferred = new Set<string>();
   let waited = false;
@@ -1570,6 +1570,48 @@ reportTest("G11: a one-route zdr catalog leaves header and suffix omission indis
     fetch: () => Response.json({ output: "served" }),
   });
   const report = await run(t, open);
+  expectReport(report, expected);
+});
+
+// Aurora publishes zdr, cobalt zdrsafety. The broken gateway reads zdrsafety as excluding every route without the
+// zdrsafety fact, so a request for it is served by cobalt and never by aurora.
+const zdrsafetyRoutes = routes.map((route) => route.provider === "cobalt" ? { ...route, facts: "zdrsafety" } : route);
+for (const broken of [false, true]) reportTest(`G6: zdrsafety pinned to the zdr route aurora ${broken ? "fails when the gateway does not let zdr meet zdrsafety" : "passes"}`, broken ? {
+  "G6 [chat/completions]": failure(inference(model, [["Route-Policy","zdrsafety+only=aurora"]]), received(400, error("Route policy unsatisfiable", "invalid_request_error", true), [], ["reason=unsatisfiable"]), "a route that publishes zdr and not zdrsafety (aurora) or 503 unavailable"),
+  "G3 [chat/completions]": "FAIL", "G13 [chat/completions]": "FAIL",
+} : {
+  "G6 [chat/completions]": ["PASS", "the sampled policy relays named routes meeting the known combined policy; observed 9 × HTTP 200 provider=aurora, 1 × HTTP 200 provider=basalt; https://basalt.example/attestation, 2 × HTTP 200 provider=basalt"],
+}, async (t, expected) => {
+  const target = createGateway({
+    models: { [model]: zdrsafetyRoutes }, keys: { [key]: {}, [policyKey]: { policy: "zdr" } },
+    fetch: (url: string) => Response.json({ text: `served by ${new URL(url).hostname}` }),
+  });
+  const zdrOnly = (policy: string | null) => policy !== null && policy.split("+").includes("zdrsafety") ? `${policy}+ignore=aurora` : policy;
+  const report = await run(t, broken ? fixture(({ header, suffix, next, rewrite }) => {
+    const [narrowHeader, narrowSuffix] = [zdrOnly(header), zdrOnly(suffix)];
+    return narrowHeader === header && narrowSuffix === suffix ? next() : rewrite({ header: narrowHeader, suffix: narrowSuffix });
+  }, target) : target);
+  expectReport(report, expected);
+});
+
+// A reply without `keys` lists the nine default keys, which do not include zdrsafety.
+for (const accepts of [false, true]) reportTest(`G21: a detection reply without keys ${accepts ? "fails when the gateway still accepts zdrsafety" : "passes when the gateway refuses zdrsafety"}`, accepts ? {
+  "G21 [chat/completions]": failure(inference(model, [["Route-Policy","zdrsafety"]]), received(200, JSON.stringify({ text: "served by aurora.example" }), ["provider=aurora"]), "unlisted zdrsafety refuses zdrsafety"),
+  "G1 [chat/completions]": "FAIL",
+} : {
+  "G21 [chat/completions]": ["PASS", "unlisted probes returned unsupported; tested advertised keys and values did not; observed 2 × HTTP 400 reason=unsupported+key=probe0, 20 × HTTP 200 provider=aurora, 2 × HTTP 400 reason=unsupported+key=zdrsafety, 13 × HTTP 400 reason=unsatisfiable, 3 × HTTP 200 provider=basalt; https://basalt.example/attestation, 4 × HTTP 400 reason=unsupported+key=attest, 2 × HTTP 200 provider=cobalt, 2 × HTTP 400 reason=unsupported+key=sort"],
+}, async (t, expected) => {
+  const target = createGateway({
+    models: { [model]: routes }, keys: { [key]: {}, [policyKey]: { policy: "zdr" } },
+    ...(accepts ? {} : { accept: { keys: ["zdr", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"] } }),
+    fetch: (url: string) => Response.json({ text: `served by ${new URL(url).hostname}` }),
+  });
+  const report = await run(t, fixture(async ({ path, next }) => {
+    const reply = await next();
+    if (!path.endsWith("/route-policy")) return reply;
+    const { keys: _keys, ...rest } = await reply.json() as Record<string, unknown>;
+    return Response.json(rest);
+  }, target));
   expectReport(report, expected);
 });
 

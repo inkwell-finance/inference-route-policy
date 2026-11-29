@@ -31,6 +31,10 @@ export function translateToOpenRouter(policy: Policy): Translation {
   // "Zero Data Retention Enforcement": with `zdr: true`, Safety Retention endpoints, which may keep prompts for
   // abuse review, stay eligible. This protocol's `zdr` counts that as retention.
   if (policy.zdr) return refuse("zdr has no hard filter there (its zdr field still admits Safety Retention endpoints)");
+  // https://openrouter.ai/docs/guides/features/zdr, "Allowing or excluding Safety Retention": `zdr: true` follows
+  // the account's choice, so Safety Retention endpoints, which may keep any request's content whether flagged or
+  // not, can stay eligible. `zdrsafety` lets only flagged content and images be kept.
+  if (policy.zdrsafety) return refuse("zdrsafety has no hard filter there (its zdr field may still admit Safety Retention endpoints)");
   // "Requiring Providers to Comply with Data Policies": `data_collection` filters the model providers only, and
   // says nothing of what OpenRouter itself does with content; `notrain` constrains everyone who receives it.
   if (policy.notrain) return refuse("notrain has no hard filter there (data_collection covers the model providers, not OpenRouter itself)");

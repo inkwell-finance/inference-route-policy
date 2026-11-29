@@ -100,7 +100,7 @@ function discover(body: unknown, support: Support): Model[] {
   for (const [id, entry] of catalogs) {
     if (entry === null) continue;
     const routes = publishedRoutes({ data: [entry] }, id);
-    const texts = new Set(["zdr", "notrain", "bits=1", "bits=64", "region=us", "region=de", "attest=weights", "attest=prompt", "attest=weights,prompt", `only=${unknown}`, `ignore=${unknown}`, `order=${unknown}`]);
+    const texts = new Set(["zdr", "zdrsafety", "notrain", "bits=1", "bits=64", "region=us", "region=de", "attest=weights", "attest=prompt", "attest=weights,prompt", `only=${unknown}`, `ignore=${unknown}`, `order=${unknown}`]);
     for (const sort of support.sort) texts.add(`sort=${sort}`);
     for (const [provider, route] of routes) {
       texts.add(`only=${provider}`);
@@ -513,6 +513,20 @@ export async function runConformance(options: Options): Promise<Report> {
         const response = await expect(inference(model.id, text), `a qualifying provider (${allowed.join(", ")}) or 503 unavailable`, allowedOrUnavailable(allowed));
         if (applied(response) !== null) relays++;
       }
+      // A route that publishes zdr meets zdrsafety without publishing it. Pinned with `only` where that is accepted,
+      // so that no route publishing zdrsafety can stand in for it.
+      if (support?.keys.has("zdrsafety")) for (const model of models) {
+        const implied = [...model.routes].find(([, route]) => route !== null && route.facts.zdr && !route.facts.zdrsafety)?.[0];
+        if (implied === undefined) continue;
+        const text = support.keys.has("only") ? `zdrsafety+only=${implied}` : "zdrsafety";
+        const parsed = parsePolicy(text, support);
+        if (!parsed.ok) continue;
+        const allowed = qualifying(model, withKey(parsed.value));
+        if (allowed.length === 0 || allowed.some((id) => model.routes.get(id)?.facts.zdrsafety === true)) continue;
+        const reply = await expect(inference(model.id, text), `a route that publishes zdr and not zdrsafety (${allowed.join(", ")}) or 503 unavailable`, allowedOrUnavailable(allowed));
+        if (applied(reply) !== null) relays++;
+        break;
+      }
       if (relays === 0) return "a relay for a satisfiable policy (all probes returned unavailable)";
     });
     await run("G7", "accepted preference probes returned a qualifying provider or unavailable, not unsatisfiable", async () => {
@@ -798,7 +812,7 @@ export async function runConformance(options: Options): Promise<Report> {
           .filter((value): value is string => typeof value === "string"));
         const keys = listed("keys");
         const samples: Record<string, string[]> = {
-          zdr: ["zdr"], notrain: ["notrain"], bits: ["bits=1", "bits=32", "bits=64"], region: ["region=us", "region=jp,de"],
+          zdr: ["zdr"], zdrsafety: ["zdrsafety"], notrain: ["notrain"], bits: ["bits=1", "bits=32", "bits=64"], region: ["region=us", "region=jp,de"],
           only: [`only=${model.unknown}`, "only=0,a-b_c.d"], ignore: [`ignore=${model.unknown}`, "ignore=0,a-b_c.d"], order: [`order=${model.unknown}`, "order=0,a-b_c.d"],
           attest: ["attest=weights"], sort: ["sort=price"],
         };

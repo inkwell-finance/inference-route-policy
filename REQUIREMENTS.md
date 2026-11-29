@@ -30,21 +30,22 @@ bound by them.
 | S2  | A key is `[a-z][a-z0-9]{0,15}`. An item is `[a-z0-9][a-z0-9_.-]{0,31}`. | Syntax |
 | S3  | A key appears at most once in a policy and an item at most once in a list. | Syntax |
 | S4  | Limits: 512 bytes, 16 pairs, 16 items per list. They are the same at every gateway. | Limits |
-| S5  | `zdr` and `notrain` are flags. | Keys |
+| S5  | `zdr`, `zdrsafety`, and `notrain` are flags. | Keys |
 | S6  | `bits` takes exactly one integer 1 to 64 with no leading zero. | Keys |
 | S7  | `region` takes a list of officially assigned ISO 3166-1 alpha-2 codes in lowercase. An unassigned two-letter code is not valid. | Keys |
 | S8  | `attest` takes a list drawn from `weights` and `prompt`, each also listed in detection. | Keys, Detection |
 | S9  | `only`, `ignore`, `order` take a list of provider ids; any item is valid. | Keys |
 | S10 | `sort` takes exactly one of `price`, `latency`, `throughput`, also listed in detection. | Keys, Detection |
 | S11 | A `model` field containing `+` splits at its first `+` into an id and a policy. | Carriers |
-| S12 | Published facts use only `zdr`, `notrain`, `bits`, `region`, and `attest`, with valid values (for `attest`, any of `weights` and `prompt`), or are the empty string. Which facts are published does not depend on which keys or values the gateway accepts in requests. | Facts |
-| S13 | A reader ignores a well-formed fact key it does not know and an `attest` item it does not know. Facts are invalid when they do not fit the grammar or limits, when `zdr`, `notrain`, `bits`, or `region` has an invalid value, when `attest` is a flag, or when they contain `only`, `ignore`, `sort`, or `order`. A route with invalid facts meets no policy that has a requirement. | Facts |
+| S12 | Published facts use only `zdr`, `zdrsafety`, `notrain`, `bits`, `region`, and `attest`, with valid values (for `attest`, any of `weights` and `prompt`), or are the empty string. Which facts are published does not depend on which keys or values the gateway accepts in requests. | Facts |
+| S13 | A reader ignores a well-formed fact key it does not know and an `attest` item it does not know. Facts are invalid when they do not fit the grammar or limits, when `zdr`, `zdrsafety`, `notrain`, `bits`, or `region` has an invalid value, when `attest` is a flag, or when they contain `only`, `ignore`, `sort`, or `order`. A route with invalid facts meets no policy that has a requirement. | Facts |
 | S14 | `Route-Applied` is `provider=<item>` and nothing else. | Result |
 | S15 | `Route-Refused` is `reason=<unsupported\|unsatisfiable\|unavailable>`, optionally followed by `+key=<key>`, and nothing else. `key` appears only with `unsupported`. | Refusal |
 | S16 | Order of checks: the whole string first (over 512 bytes or over 16 pairs, no key named); then each pair in the order written. The first pair that fails, for any reason, is the offending pair, and its key is named when the key fits the `key` grammar. | Order of checks |
 | S17 | Every provider id a gateway publishes or reports is an `item`. | Keys |
 | S18 | An evidence URI (`evidence`, and the `Route-Evidence` value) fits the `evidence` grammar: `https://`, a lowercase host name whose last label is not all digits, an optional port from 1 to 65535 with no leading zero, an optional path of `[A-Za-z0-9._~/?=&-]`, at most 512 bytes. The grammar is lexical. Two evidence URIs are the same only when they are the same string. | Facts |
 | S19 | Wherever a JSON object defined by the spec repeats a member name, the last occurrence is the member. The same holds for the `model` member of an inference request's body that the gateway accepts. | Conventions |
+| S20 | A detection reply without `keys`, `attest`, or `sort` lists exactly that member's fixed default: the keys `zdr`, `notrain`, `bits`, `region`, `attest`, `only`, `ignore`, `sort`, `order`; the `attest` values `weights`, `prompt`; the `sort` values `price`, `latency`, `throughput`. `zdrsafety` is not a default key: a reply without `keys` does not accept it. | Detection |
 
 ## Gateway (G)
 
@@ -80,7 +81,7 @@ own-error checks of G25.
 | G25 | An own error (bad credentials, an unreadable body, an unknown model id, a rate limit) is answered as without this protocol, before any policy check, with none of `Route-Applied`, `Route-Refused`, `Route-Evidence`. | BB | Result |
 | G26 | A request no policy reached carries neither `Route-Refused` nor `Route-Evidence`. | BB | Result |
 | G27 | `Route-Evidence` and the `evidence` URI point at the provider's own evidence, which covers the response relayed. The gateway puts no verdict or summary of its own in the header or at the URI. | Op | Result |
-| G28 | Each published fact holds for every party its key constrains, as the Keys section defines: everyone who receives the content for `zdr`, `notrain`, `region`; the model server for `bits`, `attest`. A gateway that publishes `zdr`, `notrain`, or `region` for any route itself meets it for every request it receives, served or refused. A published `bits` is the lowest precision among the model's weights as served, rounded down to an integer. | Op | Keys, Facts |
+| G28 | Each published fact holds for every party its key constrains, as the Keys section defines: everyone who receives the content for `zdr`, `zdrsafety`, `notrain`, `region`; the model server for `bits`, `attest`. A gateway that publishes `zdr`, `zdrsafety`, `notrain`, or `region` for any route itself meets it for every request it receives, served or refused. Under `zdr`, content kept for safety screening, flagged or not, is kept content. Under `zdrsafety`, nothing is kept after the response ends except content that child-safety or abuse screening flagged, kept because it was flagged, and images kept by an image-safety service they were sent to for screening; content chosen, at random or by any other rule, to check how well screening works is not sent to a party that keeps it. A published `bits` is the lowest precision among the model's weights as served, rounded down to an integer. | Op | Keys, Facts |
 | G29 | A request refusable for more than one reason is refused for the first of `unsupported`, `unsatisfiable`, `unavailable`. | BB | Refusal |
 | G30 | The gateway is deployed so that it sees `Route-Policy` field lines as they were received, not joined by a component in front of it. | Op | Carriers |
 | G31 | No content reaches any provider for a request answered with an own error. | WB | Result |

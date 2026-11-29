@@ -74,10 +74,10 @@ later revision to an older gateway and get a refusal, never a silent
 downgrade.
 
 **Requirements and preferences are different things.** `zdr`,
-`notrain`, `bits`, `region`, `attest`, `only`, and `ignore` decide which
-endpoints may serve the request. `sort` and `order` only choose among
-those. A preference can never make a request fail, and can never admit
-an endpoint a requirement excluded.
+`zdrsafety`, `notrain`, `bits`, `region`, `attest`, `only`, and
+`ignore` decide which endpoints may serve the request. `sort` and
+`order` only choose among those. A preference can never make a request
+fail, and can never admit an endpoint a requirement excluded.
 
 **No vendor terms.** The keys say what the client needs, not how a
 gateway is built. There is no key for one gateway's tiers or one
@@ -99,11 +99,11 @@ it will honor one.
 
 ### What it does not do
 
-- **It does not make a gateway honest.** `zdr`, `notrain`, `bits`, and
-  `region` are what the gateway says about a route. The protocol makes
-  the claim explicit, per request, and checkable for consistency. Only
-  `attest` asks for evidence, and only a client that verifies that
-  evidence itself has more than the gateway's word.
+- **It does not make a gateway honest.** `zdr`, `zdrsafety`, `notrain`,
+  `bits`, and `region` are what the gateway says about a route. The
+  protocol makes the claim explicit, per request, and checkable for
+  consistency. Only `attest` asks for evidence, and only a client that
+  verifies that evidence itself has more than the gateway's word.
 - **It does not choose a model.** "The best model that meets this
   policy" is a different protocol.
 - **It does not replace a gateway's own routing.** It says which

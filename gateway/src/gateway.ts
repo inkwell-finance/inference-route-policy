@@ -1,5 +1,5 @@
 import {
-  baselineSupport, combinePolicies, formatApplied, formatDetection, formatRefused, isEvidenceUri, isProviderId,
+  combinePolicies, definedSupport, formatApplied, formatDetection, formatRefused, isEvidenceUri, isProviderId,
   meets, orderRoutes, parsePolicy, parsePublishedFacts, REFUSAL_STATUS, splitModel,
   type Facts, type Policy, type RefusalReason, type Support,
 } from "../../core/src/index.ts";
@@ -64,13 +64,13 @@ function baseURL(value: unknown): string {
   return url.href;
 }
 
-function accepted(value: unknown, baseline: ReadonlySet<string>, field: string): ReadonlySet<string> {
-  if (value === undefined) return baseline;
+function accepted(value: unknown, defined: ReadonlySet<string>, field: string): ReadonlySet<string> {
+  if (value === undefined) return defined;
   if (!Array.isArray(value)) throw new TypeError(`accept.${field} must be a list`);
   const entries: unknown[] = Array.from(value);
   const result = new Set<string>();
   for (const entry of entries) {
-    if (typeof entry !== "string" || !baseline.has(entry) || result.has(entry)) throw new TypeError(`invalid accept.${field} entry`);
+    if (typeof entry !== "string" || !defined.has(entry) || result.has(entry)) throw new TypeError(`invalid accept.${field} entry`);
     result.add(entry);
   }
   return result;
@@ -143,12 +143,12 @@ function rank(route: LoadedRoute, sort: string): number {
 
 export function createGateway(config: unknown): RequestHandler {
   const source = record(config, "config");
-  const baseline = baselineSupport();
+  const defined = definedSupport();
   const accept = source.accept === undefined ? {} : record(source.accept, "accept");
   const support: Support = {
-    keys: accepted(accept.keys, baseline.keys, "keys"),
-    attest: accepted(accept.attest, baseline.attest, "attest"),
-    sort: accepted(accept.sort, baseline.sort, "sort"),
+    keys: accepted(accept.keys, defined.keys, "keys"),
+    attest: accepted(accept.attest, defined.attest, "attest"),
+    sort: accepted(accept.sort, defined.sort, "sort"),
   };
   const detection = formatDetection(support);
   const keys = source.keys === undefined ? null : new Map<string, { policy?: Policy; text?: string }>();

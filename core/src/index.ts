@@ -11,12 +11,15 @@ import { COUNTRIES } from "./countries.ts";
 
 export const LIMITS = Object.freeze({ policyBytes: 512, pairs: 16, items: 16 });
 
+/** The keys a detection reply that has no `keys` lists. Fixed: a key added in a later revision is never among them. */
 const BASELINE_KEYS: readonly string[] = ["zdr", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"];
+/** Every key this revision defines: the baseline and `zdrsafety`, which a gateway that accepts it has to list. */
+const DEFINED_KEYS: readonly string[] = ["zdr", "zdrsafety", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"];
 const BASELINE_ATTEST: readonly string[] = ["weights", "prompt"];
 const BASELINE_SORT: readonly string[] = ["price", "latency", "throughput"];
 
 /** Keys whose presence restricts which routes qualify. `sort` and `order` only order them. */
-const REQUIREMENT_KEYS: readonly string[] = ["zdr", "notrain", "bits", "region", "attest", "only", "ignore"];
+const REQUIREMENT_KEYS: readonly string[] = ["zdr", "zdrsafety", "notrain", "bits", "region", "attest", "only", "ignore"];
 /** Keys a route's facts may never carry, because they are not facts. */
 const NOT_FACTS: readonly string[] = ["only", "ignore", "sort", "order"];
 
@@ -44,11 +47,20 @@ export function baselineSupport(): Support {
   return { keys: new Set(BASELINE_KEYS), attest: new Set(BASELINE_ATTEST), sort: new Set(BASELINE_SORT) };
 }
 
+/**
+ * Every key and value this revision defines: what a gateway that accepts all of them lists, and what `parsePolicy`
+ * reads by default. Unlike the baseline it has `zdrsafety`. A fresh object each call, so no caller can change it.
+ */
+export function definedSupport(): Support {
+  return { keys: new Set(DEFINED_KEYS), attest: new Set(BASELINE_ATTEST), sort: new Set(BASELINE_SORT) };
+}
+
 declare const policyBrand: unique symbol;
 declare const factsBrand: unique symbol;
 
 interface PolicyFields {
   readonly zdr: boolean;
+  readonly zdrsafety: boolean;
   readonly notrain: boolean;
   readonly bits: number | null;
   readonly region: readonly string[] | null;
@@ -66,6 +78,7 @@ export interface Policy extends PolicyFields {
 
 interface FactsFields {
   readonly zdr: boolean;
+  readonly zdrsafety: boolean;
   readonly notrain: boolean;
   readonly bits: number | null;
   readonly region: readonly string[] | null;
@@ -167,6 +180,7 @@ const countriesOf = (value: Value): readonly string[] | null => (value !== true 
 function valueFailure(key: string, value: Value, attest: ReadonlySet<string>, sort: ReadonlySet<string>): Failure | null {
   switch (key) {
     case "zdr":
+    case "zdrsafety":
     case "notrain":
       return value === true ? null : fail(key, "takes no value");
     case "bits":
@@ -201,7 +215,7 @@ export function fitsPolicyGrammar(text: string): Result<true> {
  * Parses one carrier's policy against what the gateway accepts (S1 to S10, S16). The result is the whole policy or
  * the first failure in the spec's order of checks.
  */
-export function parsePolicy(text: string, support: Support = baselineSupport()): Result<Policy> {
+export function parsePolicy(text: string, support: Support = definedSupport()): Result<Policy> {
   const attest = defined(support.attest, BASELINE_ATTEST);
   const sort = defined(support.sort, BASELINE_SORT);
   const pairs = new Map<string, Value>();
@@ -220,6 +234,7 @@ export function parsePolicy(text: string, support: Support = baselineSupport()):
     ok: true,
     value: makePolicy({
       zdr: pairs.has("zdr"),
+      zdrsafety: pairs.has("zdrsafety"),
       notrain: pairs.has("notrain"),
       bits: pairs.has("bits") ? bitsOf(pairs.get("bits")!) : null,
       region: list("region"),
@@ -244,6 +259,7 @@ export function formatPolicy(policy: Policy): Result<string> {
   requirePolicy(policy);
   const out: string[] = [];
   if (policy.zdr) out.push("zdr");
+  if (policy.zdrsafety) out.push("zdrsafety");
   if (policy.notrain) out.push("notrain");
   if (policy.bits !== null) out.push(`bits=${policy.bits}`);
   if (policy.region !== null) out.push(listPair("region", policy.region));
@@ -262,6 +278,7 @@ export function keysOf(policy: Policy): string[] {
   requirePolicy(policy);
   const keys: string[] = [];
   if (policy.zdr) keys.push("zdr");
+  if (policy.zdrsafety) keys.push("zdrsafety");
   if (policy.notrain) keys.push("notrain");
   if (policy.bits !== null) keys.push("bits");
   if (policy.region !== null) keys.push("region");
@@ -319,6 +336,7 @@ export function combinePolicies(layers: { key?: Policy; header?: Policy; suffix?
   const order = bySpecificity.find((p) => p.order !== null)?.order ?? null;
   return makePolicy({
     zdr: bySpecificity.some((p) => p.zdr),
+    zdrsafety: bySpecificity.some((p) => p.zdrsafety),
     notrain: bySpecificity.some((p) => p.notrain),
     bits: bits.length > 0 ? Math.max(...bits) : null,
     region: intersection(bySpecificity.map((p) => p.region)),
@@ -333,15 +351,16 @@ export function combinePolicies(layers: { key?: Policy; header?: Policy; suffix?
 /**
  * Reads a facts string. As a client reads one (S13), a key this revision does not define and an `attest` item it
  * does not define are let through and match nothing; as a gateway publishes one (S12), they are failures. Either
- * way the string fails when it is outside the grammar or limits, gives `zdr`, `notrain`, `bits`, or `region` an
- * invalid value, gives `attest` no list, or carries a key that is never a fact.
+ * way the string fails when it is outside the grammar or limits, gives `zdr`, `zdrsafety`, `notrain`, `bits`, or
+ * `region` an invalid value, gives `attest` no list, or carries a key that is never a fact.
  */
 function readFacts(text: string, publishing: boolean): Result<Facts> {
-  const facts: { -readonly [K in keyof FactsFields]: FactsFields[K] } = { zdr: false, notrain: false, bits: null, region: null, attest: [] };
+  const facts: { -readonly [K in keyof FactsFields]: FactsFields[K] } = { zdr: false, zdrsafety: false, notrain: false, bits: null, region: null, attest: [] };
   if (text === "") return { ok: true, value: makeFacts(facts) };
   const failure = walk(text, (key, value) => {
     switch (key) {
       case "zdr":
+      case "zdrsafety":
       case "notrain":
         if (value !== true) return fail(key, "takes no value");
         facts[key] = true;
@@ -371,12 +390,12 @@ function readFacts(text: string, publishing: boolean): Result<Facts> {
 export const parseFacts = (text: string): Result<Facts> => readFacts(text, false);
 
 /**
- * Checks a facts string a gateway is about to publish (S12): only the five fact keys, with only the `attest`
+ * Checks a facts string a gateway is about to publish (S12): only the six fact keys, with only the `attest`
  * values this revision defines. What a gateway may publish does not depend on which keys it accepts in requests.
  */
 export const parsePublishedFacts = (text: string): Result<Facts> => readFacts(text, true);
 
-/** Whether a route meets a policy (SPEC.md, Facts). A fact that is absent is not met. */
+/** Whether a route meets a policy (SPEC.md, Facts). A fact that is absent is not met; `zdr` meets `zdrsafety`. */
 export function meets(route: { provider: string; facts: Facts }, policy: Policy): boolean {
   requirePolicy(policy);
   return qualifies(route.provider, route.facts, policy);
@@ -386,6 +405,7 @@ export function meets(route: { provider: string; facts: Facts }, policy: Policy)
 function qualifies(provider: string, facts: Facts, policy: Policy): boolean {
   requireFacts(facts);
   if (policy.zdr && !facts.zdr) return false;
+  if (policy.zdrsafety && !facts.zdrsafety && !facts.zdr) return false;
   if (policy.notrain && !facts.notrain) return false;
   if (policy.bits !== null && (facts.bits === null || facts.bits < policy.bits)) return false;
   if (policy.region !== null) {
@@ -516,7 +536,8 @@ export interface DetectionReply {
 /**
  * Reads a detection reply (SPEC.md, Detection). A reply is valid only when its status is 200 and every known
  * member of its body is valid; one that binds a policy to no one, because the request carried no credentials, is
- * not. Anything else is no detection. From a valid one, members, keys, and `attest`/`sort` values this revision
+ * not. Anything else is no detection. A list the reply does not have is the fixed baseline, so a reply without
+ * `keys` does not list `zdrsafety`. From a valid one, members, keys, and `attest`/`sort` values this revision
  * does not define are dropped from `support`, since this client cannot use them. Members are read as the object's
  * own, never inherited. The version is a string, so no decoder can round another number to it.
  */
@@ -540,7 +561,7 @@ export function parseDetection({ status, body, credentialed }: DetectionReply): 
     const listed = { keys: new Set(keys), attest: new Set(attest), sort: new Set(sort) };
     const failure = walk(bound, (key, value) => {
       if (!listed.keys.has(key)) return fail(key, "key not listed");
-      return BASELINE_KEYS.includes(key) ? valueFailure(key, value, listed.attest, listed.sort) : null;
+      return DEFINED_KEYS.includes(key) ? valueFailure(key, value, listed.attest, listed.sort) : null;
     });
     if (failure !== null) return fail("key_policy", `fails the order of checks under the reply's lists: ${failure.detail}`);
     keyPolicy = bound;
@@ -549,7 +570,7 @@ export function parseDetection({ status, body, credentialed }: DetectionReply): 
   return {
     ok: true,
     value: {
-      support: { keys: defined(new Set(keys), BASELINE_KEYS), attest: defined(new Set(attest), BASELINE_ATTEST), sort: defined(new Set(sort), BASELINE_SORT) },
+      support: { keys: defined(new Set(keys), DEFINED_KEYS), attest: defined(new Set(attest), BASELINE_ATTEST), sort: defined(new Set(sort), BASELINE_SORT) },
       keyPolicy,
     },
   };
@@ -562,7 +583,7 @@ export function parseDetection({ status, body, credentialed }: DetectionReply): 
  */
 export function formatDetection(support: Support, keyPolicy: string | null = null): Record<string, unknown> {
   const lists: [name: string, listed: ReadonlySet<string>, definedHere: readonly string[]][] = [
-    ["keys", support.keys, BASELINE_KEYS],
+    ["keys", support.keys, DEFINED_KEYS],
     ["attest", support.attest, BASELINE_ATTEST],
     ["sort", support.sort, BASELINE_SORT],
   ];

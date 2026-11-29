@@ -1,6 +1,6 @@
 # Inference Route Policy
 
-Draft 18.
+Draft 19.
 
 One short string that lets a client tell an inference gateway which
 endpoints may serve a request and how to choose among them: no data
@@ -172,9 +172,16 @@ receives, served or refused.
 
 | Key       | Valid value | A route qualifies when |
 | --------- | ----------- | ---------------------- |
-| `zdr`     | flag | None of them keeps any content after the response ends. Retention for abuse review counts as retention. |
+| `zdr`     | flag | None of them keeps any content after the response ends. Retention for abuse review, or for any other safety screening, counts as retention, whether the content was flagged or not. |
+| `zdrsafety` | flag | None of them keeps any content after the response ends, except for safety screening, and then only content of two kinds: content that child-safety or abuse screening flagged, kept because it was flagged; and images, kept by an image-safety service they were sent to for screening. No other content is sent to a party that keeps it, for any reason: content chosen, at random or by any other rule, to check how well screening works is not. A route that qualifies for `zdr` qualifies for `zdrsafety`. |
 | `notrain` | flag | None of them uses the content to train or tune a model. |
 | `region`  | list of officially assigned ISO 3166-1 alpha-2 codes, lowercase | All of them process the content only in listed countries. A route that does not publish where content is processed does not qualify. |
+
+Screening content as it passes, keeping none of it, is not retention
+under either flag. `zdr` is the stricter: it allows nothing to be kept
+for safety screening, so a gateway that keeps flagged content publishes
+`zdr` for none of its routes, though it may meet `zdrsafety`. A route
+may publish both.
 
 **On the model server**, the machine that runs the weights.
 
@@ -240,10 +247,10 @@ that `id`, or when that entry's `routes` is not a list.
 
 A gateway MUST publish facts that:
 
-- use only `zdr`, `notrain`, `bits`, `region`, and `attest`, each with
-  a value valid for that key (for `attest`, any of `weights` and
-  `prompt`), or are the empty string for a route that publishes none of
-  the five;
+- use only `zdr`, `zdrsafety`, `notrain`, `bits`, `region`, and
+  `attest`, each with a value valid for that key (for `attest`, any of
+  `weights` and `prompt`), or are the empty string for a route that
+  publishes none of the six;
 - hold for every party that key constrains, as [Keys](#keys) defines
   it, including every party behind the route where the key constrains
   them. A gateway behind a route is a provider like any other;
@@ -275,6 +282,8 @@ A route meets a policy when all of these hold:
 
 - each of `zdr` and `notrain` that the policy has is in the route's
   facts;
+- if the policy has `zdrsafety`, the route's facts have `zdrsafety` or
+  `zdr`;
 - if the policy has `bits`, the route has `bits` and it is at least the
   policy's;
 - if the policy has `region`, the route has `region` and every country
@@ -289,10 +298,10 @@ A reader of facts, such as a client, reads them by the same grammar and
 limits, with two allowances for a gateway on a later revision: it MUST
 ignore a well-formed key it does not know, and an `attest` item it does
 not know. Neither can be something it required. Facts are **invalid**
-when they do not fit the grammar or limits, when `zdr`, `notrain`,
-`bits`, or `region` has a value that is not valid for it, when `attest`
-is a flag instead of a list, or when they contain `only`, `ignore`,
-`sort`, or `order`. A reader MUST
+when they do not fit the grammar or limits, when `zdr`, `zdrsafety`,
+`notrain`, `bits`, or `region` has a value that is not valid for it,
+when `attest` is a flag instead of a list, or when they contain `only`,
+`ignore`, `sort`, or `order`. A reader MUST
 treat a route with invalid facts as meeting no policy that has a
 requirement, `only` and `ignore` included.
 
@@ -397,7 +406,7 @@ GET {base}/route-policy
 
 ```json
 { "route_policy": "1",
-  "keys": ["zdr", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"],
+  "keys": ["zdr", "zdrsafety", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"],
   "attest": ["weights", "prompt"],
   "sort": ["price", "latency", "throughput"],
   "key_policy": "zdr+region=us" }
@@ -424,13 +433,18 @@ has status `200` and a JSON object as its body:
 - `route_policy` is the string `"1"`. It is a string so that no JSON
   decoder can round another number to it.
 - `keys` lists every key the gateway accepts. Each entry fits the `key`
-  grammar. Absent means exactly the nine above.
+  grammar. Absent means exactly these nine: `zdr`, `notrain`, `bits`,
+  `region`, `attest`, `only`, `ignore`, `sort`, and `order`.
 - `attest` and `sort` list the values the gateway accepts for those two
   keys. Each entry fits the `item` grammar. Absent means exactly the
   lists above.
 - Those three default lists are fixed and do not grow in later
   revisions, so a client that wants something newer checks for it and
-  falls back.
+  falls back. `zdrsafety` is not in the default `keys`: a reply without
+  `keys` does not accept it, so a gateway that accepts it lists it in
+  `keys`, and a client sends it only where the reply lists it (see
+  [Clients](#clients)). Where it is not listed, a client can ask for
+  `zdr`, which asks for more.
 - `key_policy` is present exactly when the request carries credentials
   whose key has a policy bound to it, and is that policy. It passes the
   order of checks under the reply's own lists.
@@ -468,7 +482,7 @@ requirements accumulate and can only narrow:
 
 | Key | Combined as |
 | --- | ----------- |
-| `zdr`, `notrain` | Present if present in any. |
+| `zdr`, `zdrsafety`, `notrain` | Present if present in any. |
 | `bits` | The highest. |
 | `region`, `only` | The intersection of those present. An empty intersection is `unsatisfiable`. |
 | `attest`, `ignore` | The union. |
@@ -578,10 +592,10 @@ result as **unconfirmed**: it MUST NOT report the policy as applied.
 
 ## Security
 
-- **Facts are claims.** `zdr`, `notrain`, `bits`, and `region` are what
-  the gateway says about a route, on whatever basis it has. Only
-  `attest` items can be checked without trusting the gateway, and only
-  by a client that verifies the evidence itself.
+- **Facts are claims.** `zdr`, `zdrsafety`, `notrain`, `bits`, and
+  `region` are what the gateway says about a route, on whatever basis
+  it has. Only `attest` items can be checked without trusting the
+  gateway, and only by a client that verifies the evidence itself.
 - **Never fail open.** Refusal is the only permitted response to a
   policy that cannot be met. This is why unknown keys refuse rather
   than being ignored.
@@ -650,7 +664,7 @@ adopted this protocol, by [translation](#clients).
 | Existing | Here |
 | -------- | ---- |
 | [OpenRouter](https://openrouter.ai/docs/features/provider-routing) `provider.only`, `ignore`, `order`, `sort` | `only`, `ignore`, `order`, `sort` |
-| OpenRouter `provider.zdr` | Not `zdr`: it admits endpoints that keep prompts for abuse review, which `zdr` counts as retention. |
+| OpenRouter `provider.zdr` | Not `zdr`: it admits endpoints that keep prompts for abuse review, which `zdr` counts as retention. Not `zdrsafety` either: it follows the account's choice of whether Safety Retention endpoints, which may keep any request's content for abuse review, flagged or not, are eligible. |
 | OpenRouter `provider.data_collection: "deny"` | Not `notrain` or `zdr`: it filters the model providers, and says nothing of what the gateway itself does with content. |
 | OpenRouter `provider.quantizations` | Near `bits`, but a list of named levels, not a floor on every weight as served. |
 | OpenRouter `provider.allow_fallbacks: false` with `order` | `only` with `order` |

@@ -35,12 +35,12 @@ export function sameList(ids: string, name: string, actual: unknown, want: unkno
 }
 
 /** An expected policy, written as the fields that differ from a policy with nothing in it. */
-export function P(fields: { zdr?: boolean; notrain?: boolean; bits?: number | null; region?: string[] | null; attest?: string[]; only?: string[] | null; ignore?: string[]; sort?: string | null; order?: string[] | null }): Record<string, unknown> {
-  return { zdr: false, notrain: false, bits: null, region: null, attest: [], only: null, ignore: [], sort: null, order: null, ...fields };
+export function P(fields: { zdr?: boolean; zdrsafety?: boolean; notrain?: boolean; bits?: number | null; region?: string[] | null; attest?: string[]; only?: string[] | null; ignore?: string[]; sort?: string | null; order?: string[] | null }): Record<string, unknown> {
+  return { zdr: false, zdrsafety: false, notrain: false, bits: null, region: null, attest: [], only: null, ignore: [], sort: null, order: null, ...fields };
 }
 
 /** Expected published facts, written as the fields that differ from facts that claim nothing. */
-export function F(fields: { zdr?: boolean; notrain?: boolean; bits?: number | null; region?: string[] | null; attest?: string[] }): Record<string, unknown> {
-  return { zdr: false, notrain: false, bits: null, region: null, attest: [], ...fields };
+export function F(fields: { zdr?: boolean; zdrsafety?: boolean; notrain?: boolean; bits?: number | null; region?: string[] | null; attest?: string[] }): Record<string, unknown> {
+  return { zdr: false, zdrsafety: false, notrain: false, bits: null, region: null, attest: [], ...fields };
 }
 

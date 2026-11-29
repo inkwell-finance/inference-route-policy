@@ -27,8 +27,9 @@ its upstream credential, and `evidence` for its published evidence
 URI. `keys` may be omitted to allow unauthenticated inference; a key
 entry can have a `policy` string. Inference accepts a Bearer token or
 `x-api-key`; if both are supplied, they must agree. `accept` takes
-optional arrays `keys`, `attest`, and `sort`; an omitted array uses that baseline
-list. Without preferences, the route array is tried in order. The
+optional arrays `keys`, `attest`, and `sort`; an omitted array lists
+every key or value the specification defines, `zdrsafety` included.
+Without preferences, the route array is tried in order. The
 reference gateway retries connection failures, HTTP 429, and HTTP
 5xx, but never a route excluded by the policy and never after final
 response status and headers. Redirects are relayed, not followed.
@@ -47,10 +48,11 @@ The `node:http` adapter supplies this flag from its raw field lines.
   not generate, fetch, or verify evidence.
 - **G28:** Verify published facts for everyone they constrain,
   including parties behind the gateway and provider. If any route
-  publishes `zdr`, `notrain`, or `region`, the gateway and its delegates
-  must meet that fact for every request they receive, including those
-  refused. Verify `bits` and `attest` on the model server; `bits` is the
-  lowest precision among its weights as served, rounded down.
+  publishes `zdr`, `zdrsafety`, `notrain`, or `region`, the gateway and
+  its delegates must meet that fact for every request they receive,
+  including those refused. Verify `bits` and `attest` on the model
+  server; `bits` is the lowest precision among its weights as served,
+  rounded down.
 - **G30:** Preserve repeated `Route-Policy` field lines through all
   intermediaries. Do not deploy behind a component that joins them.
   A custom transport must tell the handler when a line was repeated.

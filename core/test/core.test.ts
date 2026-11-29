@@ -10,6 +10,7 @@ import {
   baselineSupport,
   clearedToSend,
   combinePolicies,
+  definedSupport,
   fitsPolicyGrammar,
   formatApplied,
   formatDetection,
@@ -46,13 +47,14 @@ const ok = (value: unknown) => ({ ok: true, value });
 const no = (key: string | null, detail: string) => ({ ok: false, key, detail });
 
 /** A policy's fields, written as those that differ from a policy that states nothing. */
-const P = (fields: Record<string, unknown> = {}) => ({ zdr: false, notrain: false, bits: null, region: null, attest: [], only: null, ignore: [], sort: null, order: null, ...fields });
+const P = (fields: Record<string, unknown> = {}) => ({ zdr: false, zdrsafety: false, notrain: false, bits: null, region: null, attest: [], only: null, ignore: [], sort: null, order: null, ...fields });
 /** Facts' fields, written as those that differ from facts that state nothing. */
-const F = (fields: Record<string, unknown> = {}) => ({ zdr: false, notrain: false, bits: null, region: null, attest: [], ...fields });
+const F = (fields: Record<string, unknown> = {}) => ({ zdr: false, zdrsafety: false, notrain: false, bits: null, region: null, attest: [], ...fields });
 
 /** The three lists of a Support as plain data. */
 const lists = (keys: string[], attest: string[], sort: string[]) => ({ keys, attest, sort });
 const BASELINE_LISTS = lists(["zdr", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"], ["weights", "prompt"], ["price", "latency", "throughput"]);
+const DEFINED_LISTS = lists(["zdr", "zdrsafety", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"], ["weights", "prompt"], ["price", "latency", "throughput"]);
 
 const honored = (provider: string, evidence: string | null, checked: boolean) => ({ outcome: "honored", provider, evidence, checked });
 const notHonored = (why: string) => ({ outcome: "not-honored", why });
@@ -82,6 +84,7 @@ const value = <T>(result: { ok: true; value: T } | { ok: false; detail: string }
 };
 
 const BASELINE = new Code("baselineSupport()", () => baselineSupport());
+const DEFINED = new Code("definedSupport()", () => definedSupport());
 
 /** The policy `text` parses to, under `support` when one is given. */
 function pol(text: string, support?: Support | Code): Code {
@@ -154,26 +157,34 @@ table(Object.keys, [["S7", [COUNTRIES], COUNTRY_CODES]]);
 const sha256OfSortedKeys: (record: object) => string = (record) => createHash("sha256").update(Object.keys(record).sort().join(",")).digest("hex");
 table(sha256OfSortedKeys, [["S7", [COUNTRIES], "792d849dd15e8c7053629d4ce0683b28565d05f4f1f5431d13284245313534c6"]]);
 
-table(baselineSupport, [["C6", [], BASELINE_LISTS]], { asPlainData: true });
+table(baselineSupport, [["C6 S20", [], BASELINE_LISTS]], { asPlainData: true });
+table(definedSupport, [["", [], DEFINED_LISTS]], { asPlainData: true });
 // Two calls give six distinct sets, before either result is changed.
 const distinctSets: (a: Support, b: Support) => boolean[] = (a, b) => [a.keys !== b.keys, a.attest !== b.attest, a.sort !== b.sort];
-table(distinctSets, [["", [BASELINE, BASELINE], [true, true, true]]]);
-// What changing one result's sets leaves in the next result, and in parsePolicy's default.
-// A support from baselineSupport() holds plain sets, which an untyped caller can change.
+table(distinctSets, [
+  ["", [BASELINE, BASELINE], [true, true, true]],
+  ["", [DEFINED, DEFINED], [true, true, true]],
+]);
+// What changing one result's sets leaves in the next result, and in parsePolicy's default, which is definedSupport().
+// A support from baselineSupport() or definedSupport() holds plain sets, which an untyped caller can change.
 type ChangeableSupport = { keys: Set<string>; attest: Set<string>; sort: Set<string> };
 const changeThenCall: (first: ChangeableSupport, then: () => unknown) => unknown = (first, then) => {
   first.keys.delete("zdr");
+  first.keys.delete("zdrsafety");
   first.attest.delete("prompt");
   first.attest.add("custom");
   first.sort.delete("throughput");
   first.sort.add("custom");
   return then();
 };
-table(changeThenCall, [["", [BASELINE, baselineSupport], BASELINE_LISTS]], { asPlainData: true });
 table(changeThenCall, [
-  ["", [BASELINE, () => parsePolicy("zdr+attest=prompt+sort=throughput")], ok(P({ zdr: true, attest: ["prompt"], sort: "throughput" }))],
-  ["", [BASELINE, () => parsePolicy("attest=custom")], no("attest", "value not accepted")],
-  ["", [BASELINE, () => parsePolicy("sort=custom")], no("sort", "value not accepted")],
+  ["", [BASELINE, baselineSupport], BASELINE_LISTS],
+  ["", [DEFINED, definedSupport], DEFINED_LISTS],
+], { asPlainData: true });
+table(changeThenCall, [
+  ["", [DEFINED, () => parsePolicy("zdr+zdrsafety+attest=prompt+sort=throughput")], ok(P({ zdr: true, zdrsafety: true, attest: ["prompt"], sort: "throughput" }))],
+  ["", [DEFINED, () => parsePolicy("attest=custom")], no("attest", "value not accepted")],
+  ["", [DEFINED, () => parsePolicy("sort=custom")], no("sort", "value not accepted")],
 ]);
 table(changeThenCall, [["", [BASELINE, () => parseDetection({ status: 200, body: { route_policy: "1" }, credentialed: true })], ok({ support: BASELINE_LISTS, keyPolicy: null })]], { asPlainData: true });
 
@@ -187,10 +198,16 @@ table(parsePolicy, [
   ["S10", ["sort=throughput"], ok(P({ sort: "throughput" }))],
   ["S5", ["zdr"], ok(P({ zdr: true }))],
   ["S5", ["notrain"], ok(P({ notrain: true }))],
+  ["S5", ["zdrsafety"], ok(P({ zdrsafety: true }))],
   ["S8", ["attest=weights"], ok(P({ attest: ["weights"] }))],
   ["S8", ["attest=prompt"], ok(P({ attest: ["prompt"] }))],
 ]);
-table(keysOf, [["", [pol(NINE)], ["zdr", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"]]]);
+table(keysOf, [
+  ["", [pol(NINE)], ["zdr", "notrain", "bits", "region", "attest", "only", "ignore", "sort", "order"]],
+  ["", [pol("notrain+zdrsafety+zdr")], ["zdr", "zdrsafety", "notrain"]],
+]);
+// zdrsafety is defined, but a reply that does not list keys does not accept it.
+table(parsePolicy, [["G21 S20", ["zdrsafety", BASELINE], no("zdrsafety", "key not accepted")]]);
 
 table(parsePolicy, [
   ["S1", [""], no(null, 'malformed key in ""')],
@@ -246,6 +263,8 @@ table(parsePolicy, [
 table(parsePolicy, [
   ["S5", ["zdr=yes"], no("zdr", "takes no value")],
   ["S5", ["notrain=1"], no("notrain", "takes no value")],
+  ["S5", ["zdrsafety=yes"], no("zdrsafety", "takes no value")],
+  ["S5", ["zdrsafety=a,b"], no("zdrsafety", "takes no value")],
   ["S6", ["bits=1"], ok(P({ bits: 1 }))],
   ["S6", ["bits=64"], ok(P({ bits: 64 }))],
   ["S6", ["bits=8"], ok(P({ bits: 8 }))],
@@ -456,6 +475,8 @@ table(formatPolicy, [
   ["", [pol("sort=price")], ok("sort=price")],
   ["", [pol("order=b,a+sort=throughput")], ok("sort=throughput+order=b,a")],
   ["", [pol("ignore=c+only=a,b+attest=prompt+region=de,us+bits=16+notrain+zdr")], ok("zdr+notrain+bits=16+region=de,us+attest=prompt+only=a,b+ignore=c")],
+  ["", [pol("notrain+zdrsafety+zdr")], ok("zdr+zdrsafety+notrain")],
+  ["", [comb({ key: "zdrsafety", suffix: "sort=price" })], ok("zdrsafety+sort=price")],
   ["", [pol("sort=price+zdr+bits=8")], ok("zdr+bits=8+sort=price")],
 ]);
 table(parsePolicy, [
@@ -486,7 +507,7 @@ table(combinePolicies, [
 
 table(hasRequirements, [
   ...["sort=price", "order=a", "sort=price+order=a"].map((text): [string, unknown[], unknown] => ["C2", [pol(text)], false]),
-  ...["zdr", "notrain", "bits=8", "region=us", "attest=weights", "only=a", "ignore=a"].flatMap((text): [string, unknown[], unknown][] => [
+  ...["zdr", "zdrsafety", "notrain", "bits=8", "region=us", "attest=weights", "only=a", "ignore=a"].flatMap((text): [string, unknown[], unknown][] => [
     ["C1", [pol(text)], true],
     ["C1", [pol(`sort=price+${text}`)], true],
   ]),
@@ -545,6 +566,9 @@ table(combinePolicies, [
   ["G11 G13", [{ key: pol("attest=prompt"), suffix: pol("attest=weights") }], P({ attest: ["weights", "prompt"] })],
   ["G11 G13", [{ key: pol("ignore=x"), header: pol("ignore=y"), suffix: pol("ignore=z") }], P({ ignore: ["z", "y", "x"] })],
   ["G11", [{ header: pol("zdr"), suffix: pol("notrain") }], P({ zdr: true, notrain: true })],
+  ["G11", [{ header: pol("zdrsafety"), suffix: pol("notrain") }], P({ zdrsafety: true, notrain: true })],
+  ["G11", [{ key: pol("zdr"), suffix: pol("zdrsafety") }], P({ zdr: true, zdrsafety: true })],
+  ["G11 G13", [{ key: pol("zdrsafety"), header: pol("sort=price"), suffix: pol("only=a") }], P({ zdrsafety: true, only: ["a"], sort: "price" })],
 ]);
 table(meets, [
   ["G6 G11", [{ provider: "a", facts: facts("zdr") }, comb({ header: "zdr", suffix: "notrain" })], false],
@@ -601,6 +625,7 @@ const LEFT_PREFERENCES = { key: { sort: "latency", order: ["x"] }, header: { sor
 const ONE_REQUIREMENT: [text: string, field: string, value: unknown][] = [
   ["zdr", "zdr", true],
   ["notrain", "notrain", true],
+  ["zdrsafety", "zdrsafety", true],
   ["bits=16", "bits", 16],
   ["region=us", "region", ["us"]],
   ["only=a", "only", ["a"]],
@@ -652,6 +677,8 @@ table(parseFacts, [
   ["S5 S13", ["zdr"], ok(F({ zdr: true }))],
   ["S5 S13", ["notrain"], ok(F({ notrain: true }))],
   ["S5 S13", ["zdr+notrain"], ok(F({ zdr: true, notrain: true }))],
+  ["S5 S13", ["zdrsafety"], ok(F({ zdrsafety: true }))],
+  ["S5 S13", ["zdr+zdrsafety"], ok(F({ zdr: true, zdrsafety: true }))],
   ["S6 S13", ["bits=16"], ok(F({ bits: 16 }))],
   ["S7 S13", ["region=us,de"], ok(F({ region: ["us", "de"] }))],
   ["S13", ["attest=weights,prompt"], ok(F({ attest: ["weights", "prompt"] }))],
@@ -674,6 +701,7 @@ table(parseFacts, [
   ),
   ["S5 S13", ["zdr=1"], no("zdr", "takes no value")],
   ["S5 S13", ["notrain=x"], no("notrain", "takes no value")],
+  ["S5 S13", ["zdrsafety=x"], no("zdrsafety", "takes no value")],
   ["S6 S13", ["bits=0"], no("bits", "takes one integer from 1 to 64")],
   ["S6 S13", ["bits=65"], no("bits", "takes one integer from 1 to 64")],
   ["S6 S13", ["bits"], no("bits", "takes one integer from 1 to 64")],
@@ -694,13 +722,15 @@ table(parseFacts, [
   ["S3", ["attest=weights+attest=prompt"], no("attest", "repeated key")],
   ["S3", ["extended=a,a"], no("extended", "repeated item")],
 ]);
-const FLAG_VALUES: [text: string, key: string][] = [["zdr=no", "zdr"], ["notrain=no", "notrain"], ["zdr=no+notrain=no", "zdr"], ["zdr=yes", "zdr"], ["notrain=1+zdr", "notrain"], ["zdr+notrain=0", "notrain"]];
+const FLAG_VALUES: [text: string, key: string][] = [["zdr=no", "zdr"], ["notrain=no", "notrain"], ["zdr=no+notrain=no", "zdr"], ["zdr=yes", "zdr"], ["notrain=1+zdr", "notrain"], ["zdr+notrain=0", "notrain"], ["zdrsafety=no", "zdrsafety"], ["zdr+zdrsafety=1", "zdrsafety"]];
 table(parseFacts, FLAG_VALUES.map(([text, key]): [string, unknown[], unknown] => ["S5 S13", [text], no(key, "takes no value")]));
 table(parsePublishedFacts, FLAG_VALUES.map(([text, key]): [string, unknown[], unknown] => ["S5 S12", [text], no(key, "takes no value")]));
 
 table(parsePublishedFacts, [
   ["S12", [""], ok(F())],
   ["S12", ["zdr+notrain+bits=8+region=us+attest=weights,prompt"], ok(F({ zdr: true, notrain: true, bits: 8, region: ["us"], attest: ["weights", "prompt"] }))],
+  ["S12", ["zdrsafety+notrain+bits=8"], ok(F({ zdrsafety: true, notrain: true, bits: 8 }))],
+  ["S12", ["zdr+zdrsafety"], ok(F({ zdr: true, zdrsafety: true }))],
   ["S12", ["later"], no("later", "is not a fact")],
   ["S12", ["zdr+newkey=1"], no("newkey", "is not a fact")],
   ["S12", ["provider=a"], no("provider", "is not a fact")],
@@ -764,6 +794,18 @@ const MEETS: [policy: string, provider: string, facts: string, met: boolean][] =
   ["zdr+only=a", "a", "", false],
   ["zdr+bits=8", "aurora", "notrain+bits=16", false],
   ["zdr+bits=8", "aurora", "zdr+bits=4", false],
+  ["zdrsafety", "a", "zdrsafety", true],
+  ["zdrsafety", "a", "zdr", true],
+  ["zdrsafety", "a", "zdr+zdrsafety", true],
+  ["zdrsafety", "a", "zdrsafety+notrain", true],
+  ["zdrsafety", "a", "notrain", false],
+  ["zdrsafety", "a", "", false],
+  ["zdr", "a", "zdrsafety", false],
+  ["zdr+zdrsafety", "a", "zdr", true],
+  ["zdr+zdrsafety", "a", "zdrsafety", false],
+  ["zdrsafety+notrain", "a", "zdr", false],
+  ["zdrsafety+notrain", "a", "zdr+notrain", true],
+  ["zdrsafety+only=b", "a", "zdr", false],
 ];
 table(meets, MEETS.map(([text, provider, read, met]): [string, unknown[], unknown] => ["G6", [{ provider, facts: facts(read) }, pol(text)], met]));
 
@@ -1017,6 +1059,8 @@ table(
     // Lists and a bound policy that the body only inherits are not its members.
     ["C6", [reply(Object.assign(Object.create({ keys: ["zdr"], attest: [], sort: [] }), { route_policy: "1" }))], ok({ support: BASELINE_LISTS, keyPolicy: null })],
     ["C6", [reply(Object.assign(Object.create({ key_policy: "zdr" }), { route_policy: "1" }), false)], ok({ support: BASELINE_LISTS, keyPolicy: null })],
+    // zdrsafety is a key this revision defines, so a reply that lists it keeps it.
+    ["C6", [reply({ route_policy: "1", keys: ["zdr", "zdrsafety"], key_policy: "zdrsafety" })], ok({ support: lists(["zdr", "zdrsafety"], ["weights", "prompt"], ["price", "latency", "throughput"]), keyPolicy: "zdrsafety" })],
     // Repeated members, as JSON.parse decodes them.
     ["", [reply(json('{"route_policy":"1","keys":[],"keys":["zdr"]}'))], ok({ support: lists(["zdr"], ["weights", "prompt"], ["price", "latency", "throughput"]), keyPolicy: null })],
     ["", [reply(json('{"route_policy":"1","keys":["zdr"],"keys":[]}'))], ok({ support: lists([], ["weights", "prompt"], ["price", "latency", "throughput"]), keyPolicy: null })],
@@ -1075,6 +1119,8 @@ const NO_DETECTION: [body: unknown, failure: unknown][] = [
   [{ route_policy: "1", key_policy: "only=a,a" }, underLists("repeated item")],
   [{ route_policy: "1", key_policy: "sort=price+sort=price" }, underLists("repeated key")],
   [{ route_policy: "1", key_policy: "zdr+notrain+zdr" }, underLists("repeated key")],
+  [{ route_policy: "1", key_policy: "zdrsafety" }, underLists("key not listed")],
+  [{ route_policy: "1", keys: ["zdrsafety"], key_policy: "zdrsafety=1" }, underLists("takes no value")],
 ];
 table(parseDetection, NO_DETECTION.map(([body, failure]): [string, unknown[], unknown] => ["C6", [reply(body)], failure]));
 const STATUSES = [201, 204, 206, 301, 304, 400, 401, 403, 404, 500, 503, 0, 2000, Number.NaN];
@@ -1125,6 +1171,9 @@ const PARTIAL: [tags: string, body: Record<string, unknown>, policy: string, cle
   ["C1", { keys: ["only"], sort: ["latency"] }, "only=a+sort=latency", false],
   ["", { keys: ["only", "sort"], sort: ["latency"] }, "only=a+sort=latency", true],
   ["C1", { keys: ["only", "sort"], sort: ["latency"] }, "only=a+sort=price", false],
+  ["C1 S20", {}, "zdrsafety", false],
+  ["C1", { keys: ["zdr"] }, "zdrsafety", false],
+  ["", { keys: ["zdrsafety"] }, "zdrsafety", true],
 ];
 table(
   clearedToSend,
@@ -1139,6 +1188,8 @@ table(formatDetection, [
   ["G20", [DETECTION_SUPPORT, null], { route_policy: "1", keys: ["zdr", "sort", "attest"], attest: ["prompt"], sort: ["latency", "price"] }],
   ["G20", [sup([], [], [])], { route_policy: "1", keys: [], attest: [], sort: [] }],
   ["G20", [BASELINE], { route_policy: "1", ...BASELINE_LISTS }],
+  ["G20", [DEFINED], { route_policy: "1", ...DEFINED_LISTS }],
+  ["G20", [DEFINED, "zdrsafety"], { route_policy: "1", ...DEFINED_LISTS, key_policy: "zdrsafety" }],
   ...(
     [
       ["bits=0", "key not accepted"],
@@ -1420,6 +1471,8 @@ table(readOutcome, [
   ["C4", [H(["provider=nosuch"]), ZDR_US, OUTCOME], unpublished("nosuch")],
   ["C4", [AURORA, pol("zdr+bits=16"), OUTCOME], missesPolicy("aurora")],
   ["C4", [AURORA, pol("zdr+bits=8"), OUTCOME], honored("aurora", null, true)],
+  ["C4", [AURORA, pol("zdrsafety"), OUTCOME], honored("aurora", null, true)],
+  ["C4", [H(["provider=echo"]), pol("zdrsafety"), OUTCOME], missesPolicy("echo")],
   ["C4", [H(["provider=cobalt"]), pol("only=cobalt"), OUTCOME], honored("cobalt", null, true)],
   ["C4", [H(["provider=cobalt"]), pol("only=cobalt"), routes(OUTCOME_ROWS.filter((row) => row.provider !== "cobalt"))], unpublished("cobalt")],
   ["C4", [H(["provider=cobalt"]), pol("only=cobalt"), routes([{ provider: "cobalt", facts: "bits=0" }])], unusable("cobalt")],
@@ -1659,4 +1712,7 @@ table(someRouteMeets, [
   ["C16", [SLOW_ZDR, comb({ key: "only=slow", header: "zdr" })], true],
   ["C16", [SLOW_OTHER, comb({ key: "only=other", header: "zdr" })], true],
   ["C16", [SLOW_OTHER, comb({ key: "only=slow", header: "notrain" })], false],
+  ["C16", [routes([{ provider: "a", facts: "zdr" }]), pol("zdrsafety")], true],
+  ["C16", [routes([{ provider: "a", facts: "zdrsafety" }]), pol("zdr")], false],
+  ["C16", [routes([{ provider: "a", facts: "notrain" }]), pol("zdrsafety")], false],
 ]);
